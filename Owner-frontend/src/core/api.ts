@@ -1,4 +1,4 @@
-import type { ApiListResponse, DashboardMetrics, ResourceItem } from "./types";
+import type { ApiListResponse, DashboardMetrics, DashboardSummaryResponse, ResourceItem } from "./types";
 
 const API_BASE = import.meta.env.VITE_API_URL || "/api";
 const USER_KEY = "salon-growth-engine-user";
@@ -43,6 +43,25 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 export async function fetchDashboard() {
   return request<{ metrics: DashboardMetrics }>("/dashboard");
+}
+
+export async function fetchDashboardSummary(filters?: { date?: string; branchId?: string }) {
+  const token = sessionStorage.getItem("owner_token");
+  const params = new URLSearchParams();
+
+  if (filters?.date) {
+    params.set("date", filters.date);
+  }
+
+  if (filters?.branchId && filters.branchId !== "all") {
+    params.set("branchId", filters.branchId);
+  }
+
+  const queryString = params.toString();
+
+  return request<DashboardSummaryResponse>(`/dashboard/summary${queryString ? `?${queryString}` : ""}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
 }
 
 export async function fetchResource(resource: string) {
@@ -507,5 +526,3 @@ export async function createSale(payload: SaleInput) {
     body: JSON.stringify(payload),
   });
 }
-
-

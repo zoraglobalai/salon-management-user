@@ -29,11 +29,6 @@ const EMPTY: FormState = {
   joiningDate: "", notes: "", locationId: "",
 };
 
-function maskString(value: string, visibleChars = 4) {
-  if (!value || value.length <= visibleChars) return value || "—";
-  return "•".repeat(value.length - visibleChars) + value.slice(-visibleChars);
-}
-
 const ROLE_OPTIONS = ["Hair Stylist", "Colorist", "Nail Technician", "Therapist", "Receptionist", "Trainee", "Manager", "Other"];
 const ID_TYPES = ["Aadhaar", "PAN", "Voter ID", "Passport", "Driving Licence"];
 

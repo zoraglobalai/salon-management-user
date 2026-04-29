@@ -6,6 +6,7 @@ export interface User {
   mode?: 'OPERATOR' | 'MONITOR';
   tenantId?: string;
   branchId?: string;
+  hasManager?: boolean;
   location?: string;
   numberOfBranches?: number;
   branches?: { id: string; name: string; city: string }[];

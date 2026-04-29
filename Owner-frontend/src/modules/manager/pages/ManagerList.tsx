@@ -6,7 +6,7 @@ import { useAuth } from "../../auth/hooks/useAuth";
 import { createOwnerManager, deleteOwnerManager, fetchOwnerManagers, resetOwnerManagerPassword, type OwnerManager } from "../../../core/api";
 
 export function ManagerList() {
-  const { user } = useAuth();
+  const { user, updateUser } = useAuth();
   const navigate = useNavigate();
   const { ownerLocations, refreshProfile } = useOutletContext<{ ownerLocations?: { id: string; name: string; city?: string }[], refreshProfile?: () => void }>() || {};
   const [managers, setManagers] = useState<OwnerManager[]>([]);
@@ -47,6 +47,10 @@ export function ManagerList() {
     setManagers((current) => [...current, response.data]);
     setError(null);
     setIsModalOpen(false);
+    
+    // Update user state to reflect hasManager flag
+    updateUser({ hasManager: true });
+    
     if (refreshProfile) refreshProfile();
     navigate("/dashboard");
   };
@@ -54,8 +58,16 @@ export function ManagerList() {
   const handleRemove = async (id: string) => {
     if (!window.confirm("Are you sure you want to remove this manager?")) return;
     await deleteOwnerManager(id);
-    setManagers((current) => current.filter((manager) => manager.id !== id));
+    
+    const updatedManagers = managers.filter((manager) => manager.id !== id);
+    setManagers(updatedManagers);
     setError(null);
+    
+    // Update user state: set hasManager=false if no managers left
+    if (updatedManagers.length === 0) {
+      updateUser({ hasManager: false });
+    }
+    
     if (refreshProfile) refreshProfile();
   };
 

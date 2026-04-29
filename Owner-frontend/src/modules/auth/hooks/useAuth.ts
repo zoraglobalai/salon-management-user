@@ -65,6 +65,15 @@ export const useAuth = () => {
     navigate('/dashboard');
   };
 
+  const updateUser = (updatedUser: Partial<User>) => {
+    setUser(prevUser => {
+      if (!prevUser) return prevUser;
+      const newUser = { ...prevUser, ...updatedUser };
+      sessionStorage.setItem('owner_user', JSON.stringify(newUser));
+      return newUser;
+    });
+  };
+
   return {
     user,
     token,
@@ -74,5 +83,6 @@ export const useAuth = () => {
     login,
     logout,
     closeDefaultPasswordModal,
+    updateUser,
   };
 };

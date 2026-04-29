@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { useOutletContext } from "react-router-dom";
 import { 
   fetchServices, 
   fetchInventory, 
@@ -11,9 +12,13 @@ import {
   type ClientRecord,
   type SaleInput
 } from "../../../core/api";
+import { useAuth } from "../../auth/hooks/useAuth";
 import { Search, UserPlus, Trash2, Plus, Minus, CreditCard, Banknote, Smartphone, CheckCircle } from "lucide-react";
 
 export function DashboardSalesPOSPage() {
+  const { user } = useAuth();
+  const { ownerLocations } = useOutletContext<{ ownerLocations?: Array<{ id: string; name: string; city?: string }> }>() || {};
+
   // Master Data
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [products, setProducts] = useState<InventoryItem[]>([]);
@@ -36,21 +41,53 @@ export function DashboardSalesPOSPage() {
   const [paidAmount, setPaidAmount] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+  const isManager = user?.role === "MANAGER";
+  const defaultLocationId = useMemo(() => {
+    if (isManager) return user?.branchId || "";
+    return ownerLocations?.[0]?.id || "";
+  }, [isManager, ownerLocations, user?.branchId]);
+  const [selectedLocationId, setSelectedLocationId] = useState("");
 
   useEffect(() => {
-    Promise.all([fetchServices(), fetchInventory(), fetchStaff()])
+    if (!defaultLocationId) {
+      setIsLoading(false);
+      return;
+    }
+
+    setSelectedLocationId((current) => current || defaultLocationId);
+  }, [defaultLocationId]);
+
+  useEffect(() => {
+    if (!selectedLocationId) return;
+
+    setIsLoading(true);
+    Promise.all([
+      fetchServices(selectedLocationId),
+      fetchInventory(selectedLocationId),
+      fetchStaff(selectedLocationId),
+    ])
       .then(([s, i, st]) => {
         setServices(s.services);
-        setProducts(i.items.filter(item => item.unit === 'pcs')); // Only retail products
+        setProducts(i.items.filter(item => Number(item.stock) > 0));
         setStaff(st.staff);
       })
+      .catch(() => {
+        setServices([]);
+        setProducts([]);
+        setStaff([]);
+      })
       .finally(() => setIsLoading(false));
-  }, []);
+  }, [selectedLocationId]);
 
-  // Search client as phone changes
   useEffect(() => {
+    if (!selectedLocationId) {
+      setFoundClient(null);
+      setClientName("");
+      return;
+    }
+
     if (phone.length >= 10) {
-      fetchClients(undefined, { search: phone })
+      fetchClients(selectedLocationId, { search: phone })
         .then(r => {
           if (r.clients.length > 0) {
             setFoundClient(r.clients[0]);
@@ -64,7 +101,7 @@ export function DashboardSalesPOSPage() {
       setFoundClient(null);
       setClientName("");
     }
-  }, [phone]);
+  }, [phone, selectedLocationId]);
 
   const subtotal = useMemo(() => {
     const sTotal = selectedServices.reduce((acc, s) => acc + s.price, 0);
@@ -111,7 +148,7 @@ export function DashboardSalesPOSPage() {
         name: p.name, 
         price: Number(p.costPrice), 
         quantity: 1, 
-        maxStock: Number(p.quantity) 
+        maxStock: Number(p.stock) 
       }]);
     }
   };
@@ -139,6 +176,7 @@ export function DashboardSalesPOSPage() {
       const payload: SaleInput = {
         phoneNumber: phone,
         clientName: foundClient ? undefined : clientName,
+        locationId: isManager ? user?.branchId : selectedLocationId,
         services: selectedServices.map(s => ({ serviceId: s.id, staffId: s.staffId })),
         products: selectedProducts.map(p => ({ productId: p.id, quantity: p.quantity })),
         discount,
@@ -164,6 +202,10 @@ export function DashboardSalesPOSPage() {
     }
   };
 
+  if (!defaultLocationId) {
+    return <div className="p-8 text-center text-[var(--muted)]">No location is configured for sales.</div>;
+  }
+
   if (isLoading) return <div className="p-8 text-center text-[var(--muted)]">Loading POS...</div>;
 
   return (
@@ -178,6 +220,29 @@ export function DashboardSalesPOSPage() {
             </div>
             <h3 className="font-bold text-gray-900 font-['Outfit']">Client Details</h3>
           </div>
+          {!isManager && ownerLocations && ownerLocations.length > 0 && (
+            <div className="mb-4 space-y-1.5">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Location</label>
+              <select
+                value={selectedLocationId}
+                onChange={(e) => {
+                  setSelectedLocationId(e.target.value);
+                  setFoundClient(null);
+                  setClientName("");
+                  setPhone("");
+                  setSelectedServices([]);
+                  setSelectedProducts([]);
+                }}
+                className="w-full px-4 py-2.5 rounded-xl border border-[var(--line)] bg-gray-50 focus:bg-white focus:ring-2 focus:ring-[#744230]/20 outline-none transition-all text-sm font-medium"
+              >
+                {ownerLocations.map((location) => (
+                  <option key={location.id} value={location.id}>
+                    {location.city || location.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Phone Number</label>
@@ -241,13 +306,13 @@ export function DashboardSalesPOSPage() {
                   <button 
                     key={p.id}
                     onClick={() => handleAddProduct(p)}
-                    disabled={Number(p.quantity) <= 0}
+                    disabled={Number(p.stock) <= 0}
                     className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-gray-50 text-left transition-colors border border-transparent hover:border-[var(--line)] disabled:opacity-50"
                   >
                     <div>
                       <div className="text-sm font-bold text-gray-900">{p.name}</div>
-                      <div className={`text-[10px] font-bold ${Number(p.quantity) < 5 ? 'text-red-500' : 'text-green-600'}`}>
-                        Stock: {p.quantity} {p.unit}
+                      <div className={`text-[10px] font-bold ${Number(p.stock) < 5 ? 'text-red-500' : 'text-green-600'}`}>
+                        Stock: {p.stock} units • Pack: {p.quantity} {p.unit}
                       </div>
                     </div>
                     <div className="text-sm font-black text-[#744230]">₹{p.costPrice}</div>

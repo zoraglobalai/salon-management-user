@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { fetchSales, fetchSaleById, type SaleRecord, type SaleDetail } from "../../../core/api";
-import { Search, Calendar, User, CreditCard, ChevronRight, X, Clock, MapPin, ReceiptText } from "lucide-react";
+import { Calendar, User, CreditCard, ChevronRight, X, Clock, MapPin, ReceiptText } from "lucide-react";
 
 export function DashboardSalesHistoryPage() {
   const [sales, setSales] = useState<SaleRecord[]>([]);

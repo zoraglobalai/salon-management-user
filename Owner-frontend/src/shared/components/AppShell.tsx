@@ -1,12 +1,14 @@
 import { useState, useEffect, type PropsWithChildren } from "react";
 import { NavLink } from "react-router-dom";
+import { ChevronDown, Menu, X } from "lucide-react";
 import { useAuth } from "../../modules/auth/hooks/useAuth";
 import { fetchMe } from "../../core/api";
+import type { LucideIcon } from "lucide-react";
 
 type NavigationItem = {
   label: string;
   to: string;
-  icon: string;
+  icon: LucideIcon;
 };
 
 type AppShellProps = PropsWithChildren<{
@@ -18,128 +20,107 @@ type AppShellProps = PropsWithChildren<{
   lowStockCount?: number;
 }>;
 
-export function AppShell({ title, subtitle, navigation, ownerLocations, totalManagers, lowStockCount = 0, children }: AppShellProps) {
-  const { user, logout } = useAuth();
+export function AppShell({ navigation, lowStockCount = 0, children }: AppShellProps) {
+  const { user } = useAuth();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const isManager = user?.role === 'MANAGER';
-  const isMonitorView = !isManager && (
-    user?.mode === 'MONITOR' ||
-    (totalManagers !== undefined && totalManagers > 0) ||
-    ((ownerLocations?.length || 0) > 1)
-  );
 
-  const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
-
-  // Poll server to verify session validity
   useEffect(() => {
     if (!user) return;
-    
     const intervalId = setInterval(() => {
       fetchMe().catch(() => {
-        // The core/api.ts interceptor handles the 401 redirect automatically
+        // session expiry handled upstream
       });
-    }, 2000); // 2 seconds
-
+    }, 2000);
     return () => clearInterval(intervalId);
   }, [user]);
 
   return (
-    <div className="flex flex-col md:grid md:grid-cols-[274px_1fr] min-h-screen p-3 md:p-3 gap-3">
-      {/* Mobile Sidebar Overlay */}
-      {isSidebarOpen && (
-        <div 
-          className="fixed inset-0 bg-black/40 z-40 md:hidden"
-          onClick={() => setIsSidebarOpen(false)}
-        />
-      )}
+    <div className="min-h-screen bg-[#FAF7F4] font-sans text-[#1F2937]">
+      {isSidebarOpen ? (
+        <div className="fixed inset-0 z-40 bg-black/30 lg:hidden" onClick={() => setIsSidebarOpen(false)} />
+      ) : null}
 
-      {/* Sidebar */}
-      <aside className={`
-        sidebar fixed inset-y-0 left-0 z-50 w-[274px] transform transition-transform duration-200 ease-in-out bg-[var(--panel)] md:relative md:translate-x-0
-        ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}
-      `}>
-        <div className="flex justify-between items-center px-2 py-4">
-          <div className="brand-block border-b-0 pb-0">
-            <div className="brand-badge">SG</div>
-            <div>
-              <div className="brand-title">Salon Growth</div>
-              <div className="brand-subtitle">{subtitle}</div>
+      <div className="mx-auto flex min-h-screen max-w-[1536px] gap-0">
+        <aside
+          className={`fixed inset-y-0 left-0 z-50 flex w-[260px] flex-col border-r border-[#EEE6DD] bg-white transition-transform duration-200 lg:static lg:translate-x-0 ${
+            isSidebarOpen ? "translate-x-0" : "-translate-x-full"
+          }`}
+        >
+          <div className="flex min-h-[104px] items-center justify-between border-b border-white/10 bg-[linear-gradient(135deg,#5A341F,#2F190E)] px-5 py-5 text-white">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/10 text-lg font-bold tracking-[0.08em]">SD</div>
+              <div>
+                <h1 className="text-[22px] font-semibold leading-none tracking-[-0.03em]">Salon Desk</h1>
+                <p className="mt-1 text-sm leading-none text-white/80">Smart Salon Management</p>
+              </div>
+            </div>
+            <button className="rounded-xl p-2 transition hover:bg-white/10 lg:hidden" onClick={() => setIsSidebarOpen(false)}>
+              <X size={20} />
+            </button>
+          </div>
+
+          <nav className="flex-1 space-y-2 px-3 py-5">
+            {navigation.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                onClick={() => setIsSidebarOpen(false)}
+                className={({ isActive }) =>
+                  `group flex items-center gap-3 rounded-[16px] px-4 py-3 text-[15px] font-medium transition-all ${
+                    isActive
+                      ? "bg-[linear-gradient(180deg,#F8F0E9,#F5ECE3)] text-[#6E432D] shadow-[inset_0_0_0_1px_rgba(215,180,150,0.38)]"
+                      : "text-[#4B5563] hover:bg-[#FAF7F3] hover:text-[#1F2937]"
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <span className={`grid h-9 w-9 place-items-center rounded-xl transition ${isActive ? "bg-white text-[#6E432D]" : "bg-transparent text-[#8A6B5A] group-hover:bg-white group-hover:text-[#1F2937]"}`}>
+                      <item.icon size={18} strokeWidth={1.9} />
+                    </span>
+                    <span className="truncate">{item.label}</span>
+                    {item.to === "/dashboard/inventory" && lowStockCount > 0 ? (
+                      <span className="ml-auto rounded-full bg-red-500 px-2 py-0.5 text-xs font-semibold text-white">
+                        {lowStockCount}
+                      </span>
+                    ) : null}
+                  </>
+                )}
+              </NavLink>
+            ))}
+          </nav>
+
+          <div className="mt-auto border-t border-[#F3F4F6] p-4">
+            <div className="flex items-center justify-between rounded-[18px] border border-[#E8E1D8] bg-white px-4 py-4 shadow-[0_10px_30px_rgba(94,72,52,0.06)]">
+              <div className="flex items-center gap-3">
+                <div className="grid h-11 w-11 place-items-center rounded-full bg-[#111827] text-sm font-semibold text-white">
+                  {(user?.name || "A").charAt(0).toUpperCase()}
+                </div>
+                <div>
+                  <p className="text-base font-medium text-[#111827]">{user?.name || "azar"}</p>
+                  <p className="text-sm text-[#6B7280]">{user?.role === "MANAGER" ? "Manager" : "Owner"}</p>
+                </div>
+              </div>
+              <ChevronDown size={16} className="text-[#6B7280]" />
             </div>
           </div>
-          <button className="md:hidden p-2 text-gray-500" onClick={() => setIsSidebarOpen(false)}>
-            ✕
-          </button>
-        </div>
+        </aside>
 
-        <nav className="nav-list overflow-y-auto">
-          {navigation.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              onClick={() => setIsSidebarOpen(false)}
-              className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}
+        <main className="flex min-w-0 flex-1 flex-col">
+          <div className="flex items-center justify-between border-b border-[#ECE7E1] px-4 py-4 lg:hidden">
+            <button
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#E5E7EB] bg-white"
+              onClick={() => setIsSidebarOpen(true)}
             >
-              <span className="nav-icon">{item.icon}</span>
-              <span className="flex items-center gap-2">
-                <span>{item.label}</span>
-                {item.to === "/dashboard/inventory" && lowStockCount > 0 ? (
-                  <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                    {lowStockCount}
-                  </span>
-                ) : null}
-              </span>
-            </NavLink>
-          ))}
-        </nav>
-
-        <div className="profile-card">
-          <div className="profile-avatar">{user?.name?.slice(0, 1) || "O"}</div>
-          <div className="profile-meta">
-            <strong>{user?.name || "Owner"}</strong>
-            <span className="truncate w-40 text-xs">{user?.email || "Not signed in"}</span>
-          </div>
-        </div>
-      </aside>
-
-      <main className="workspace flex flex-col min-h-0 overflow-hidden">
-        <header className="topbar flex flex-wrap gap-4 items-center justify-between p-4 md:p-7 border-b border-[var(--line)] bg-white/75">
-          <div className="flex items-center gap-3">
-            <button className="md:hidden text-2xl" onClick={toggleSidebar}>
-              ☰
+              <Menu size={20} />
             </button>
-            <div>
-              <h1 className="text-xl md:text-3xl font-bold font-['Outfit']">{title}</h1>
-              <p className="text-sm text-[var(--muted)] hidden sm:block">{user?.role === 'SUPER_ADMIN' ? "Super Admin Platform" : "Client Platform"}</p>
-            </div>
+            <div className="text-sm font-semibold text-[#8B5E3C]">Salon Desk</div>
+            <div className="w-10" />
           </div>
 
-          <div className="topbar-actions flex flex-wrap items-center gap-2 md:gap-3">
-            {isManager ? (
-              <span className="text-sm font-semibold text-gray-700 bg-gray-100 px-3 py-1.5 rounded-md border border-gray-200">
-                Location: {user?.location || 'Assigned Location'}
-              </span>
-            ) : isMonitorView ? (
-              <select className="text-sm font-semibold bg-white border border-[var(--line)] px-3 py-1.5 rounded-md outline-none cursor-pointer">
-                <option value="all">All Locations</option>
-                {ownerLocations?.map(b => (
-                  <option key={b.id} value={b.id}>{b.city || b.name}</option>
-                ))}
-              </select>
-            ) : (
-              <span className="text-sm font-semibold text-gray-700 bg-gray-100 px-3 py-1.5 rounded-md border border-gray-200">
-                Location: {ownerLocations?.[0]?.city || ownerLocations?.[0]?.name || 'Business Location'}
-              </span>
-            )}
-            <button className="ghost-button text-sm px-3 py-1.5 hidden sm:block" type="button" onClick={logout}>
-              Sign out
-            </button>
-          </div>
-        </header>
-
-        <section className="workspace-content flex-1 overflow-auto p-4 md:p-6 flex flex-col gap-5">
-          {children}
-        </section>
-      </main>
+          <section className="flex-1 p-4 md:p-5 lg:p-5 xl:p-6">{children}</section>
+        </main>
+      </div>
     </div>
   );
 }

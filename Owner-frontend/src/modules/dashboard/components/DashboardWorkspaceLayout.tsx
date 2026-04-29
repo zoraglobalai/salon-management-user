@@ -48,7 +48,7 @@ export function DashboardWorkspaceLayout() {
     (profile?.totalManagers !== undefined && profile.totalManagers > 0) ||
     ((profile?.locations?.length || 0) > 1)
   );
-  const workspace = getDashboardWorkspaceConfig(isManager, isMonitorView);
+  const workspace = getDashboardWorkspaceConfig(isManager, isMonitorView, user);
   
   const displayTitle = isMonitorView ? workspace.title : (profile?.businessName ? `${profile.businessName} Dashboard` : workspace.title);
 

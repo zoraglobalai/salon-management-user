@@ -22,4 +22,66 @@ export type ApiListResponse<T> = {
 
 export type DashboardMetrics = Record<string, number>;
 
+export type DashboardSummaryBranch = {
+  branchId: string;
+  branchName: string;
+  totalSales: number;
+  revenue: number;
+  clients: number;
+  payments: number;
+};
+
+export type DashboardSummaryResponse = {
+  role: UserRole;
+  branchCount: number;
+  totals: {
+    totalSales: number;
+    revenue: number;
+    clients: number;
+    payments: number;
+    avgOrderValue: number;
+  };
+  today: {
+    sales: number;
+    revenue: number;
+    clients: number;
+    payments: number;
+  };
+  yesterday: {
+    sales: number;
+    revenue: number;
+    clients: number;
+    avgOrderValue: number;
+  };
+  trend: Array<{
+    day: string;
+    sales: number;
+    revenue: number;
+  }>;
+  topServices: Array<{
+    serviceName: string;
+    salesCount: number;
+    revenue: number;
+  }>;
+  recentSales: Array<{
+    id: string;
+    clientName: string;
+    serviceName: string;
+    totalAmount: number;
+    paymentMethod: string;
+    createdAt: string | null;
+  }>;
+  paymentMethods: Array<{
+    paymentMethod: string;
+    amount: number;
+    count: number;
+  }>;
+  todayStatus: {
+    completed: number;
+    pending: number;
+    cancelled: number;
+  };
+  branches: DashboardSummaryBranch[];
+};
+
 export type ResourceItem = Record<string, string | number | boolean | null>;
